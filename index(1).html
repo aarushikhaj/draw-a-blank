@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Draw a Blank</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a birthday party game, loud but not garish
+   IDEA a comic book: panels with ink outlines, hard offset shadows, halftone dots, POW lettering
+   PICTURE the 15-panel snake board with team tokens; on the draw screen, the canvas itself
+   COLOUR white paper with pale orange halftone, ink black, Anubhav orange #ff8a3d as accent, team colours
+   TYPE Bangers display + Comic Neue text
+   LAYOUT tablet landscape: board left, turn + scores right; portrait/phone: stacked. Draw screen: bar, canvas, tools */
+:root{color-scheme:light;--ink:#1b1b1f;--or:#ff8a3d;--or2:#ffe2cc;--or3:#e8601c;--mute:#55524f}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(circle,rgba(255,138,61,.2) 1.4px,transparent 1.7px) 0 0/16px 16px,#fff;color:var(--ink);font:700 17px/1.45 'Comic Neue',system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,button,.disp{font-family:Bangers,'Comic Neue',system-ui,sans-serif;font-weight:400;letter-spacing:.03em}
+h2{font-size:30px;margin:0 0 10px;line-height:1.05}
+p{margin:0 0 10px}
+#app{height:100%}
+.screen{min-height:100%;padding-block:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-bottom,0px));padding-left:max(3vw,16px,env(safe-area-inset-left,0px));padding-right:max(3vw,16px,env(safe-area-inset-right,0px))}
+.panel{background:#fff;border:3px solid var(--ink);border-radius:8px;box-shadow:6px 6px 0 var(--ink);padding:18px}
+button{font-size:22px;border:3px solid var(--ink);border-radius:8px;background:#fff;color:var(--ink);padding:6px 16px;box-shadow:4px 4px 0 var(--ink);cursor:pointer;min-height:48px;touch-action:manipulation}
+button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+button:focus-visible{outline:3px solid var(--or3);outline-offset:3px}
+.go{background:var(--or)}
+.big{font-size:32px;padding:8px 28px}
+.small{font-size:18px;min-height:40px;padding:4px 12px}
+.hint{color:var(--mute);font-weight:400;font-size:15px}
+input[type=text],textarea{font:700 17px/1.4 'Comic Neue',system-ui,sans-serif;border:3px solid var(--ink);border-radius:6px;padding:8px 10px;background:#fff;color:var(--ink);width:100%}
+.tok{flex:none;width:34px;height:34px;border-radius:50%;border:3px solid var(--ink);display:grid;place-items:center;font-family:Bangers;font-size:19px;color:var(--ink)}
+/* setup */
+.setup{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+.title{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:center}
+.burst{position:relative;aspect-ratio:2/1;width:100%}
+.burst svg{position:absolute;inset:0;width:100%;height:100%}
+.burst h1{position:absolute;inset:0;display:grid;place-items:center;text-align:center;margin:0;font-size:clamp(40px,7.4vw,84px);line-height:.92;color:#fff;-webkit-text-stroke:2px var(--ink);text-shadow:4px 4px 0 var(--ink);transform:rotate(-4deg)}
+.bubble{position:relative;background:#fff;border:3px solid var(--ink);border-radius:22px;padding:16px 20px;font-size:19px;box-shadow:5px 5px 0 var(--ink)}
+.bubble::after{content:'';position:absolute;left:-22px;top:40%;border:12px solid transparent;border-right:20px solid var(--ink)}
+.setup-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.seg{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+.seg button.on{background:var(--or)}
+.trow{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.opt{display:flex;gap:10px;align-items:center;margin-top:14px;font-size:17px}
+.opt input{width:24px;height:24px;accent-color:var(--or3)}
+textarea{min-height:300px;resize:vertical}
+.start-row{display:flex;justify-content:center;gap:16px;flex-wrap:wrap;align-items:center}
+/* board */
+.board{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.bhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.bhead h2{font-size:clamp(30px,4vw,44px);margin:0}
+.menu{display:flex;gap:10px;flex-wrap:wrap}
+.gb{background:#ffcfa8;border:4px solid var(--ink);border-radius:14px;box-shadow:8px 8px 0 var(--ink);padding:clamp(8px,1.4vw,16px)}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto minmax(150px,auto) auto;gap:3px;background:var(--ink);border:3px solid var(--ink);border-radius:6px;overflow:hidden}
+.sq{min-height:clamp(58px,12.5vw,136px);background:var(--c,#fff);position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:5px}
+.sq .n{font-family:Bangers;font-size:clamp(14px,2vw,22px);line-height:1}
+.sq .lab{font-family:Bangers;font-size:clamp(11px,1.6vw,18px);line-height:1;margin-top:2px}
+.sq .arr{position:absolute;right:5px;top:3px;font-family:Bangers;font-size:clamp(16px,2.4vw,28px);line-height:1}
+.sq.start{--c:#9be0b4}
+.sq.all{background:repeating-linear-gradient(45deg,#ff8a3d 0 7px,#ffb27a 7px 14px)}
+.sq.all .n,.sq.all .lab{background:#fff;border:2px solid var(--ink);border-radius:4px;padding:1px 4px}
+.sq.fin{--c:#ff8a3d}
+.sq.fin svg{position:absolute;right:5%;top:8%;width:52%}
+.mid{grid-column:1/7;grid-row:2;background:radial-gradient(circle,rgba(255,138,61,.25) 1.4px,transparent 1.7px) 0 0/14px 14px,#fffaf5;display:flex;align-items:center;justify-content:space-between;gap:14px 24px;padding:14px clamp(12px,2vw,24px);flex-wrap:wrap}
+.logo{font-family:Bangers;font-size:clamp(30px,4.6vw,54px);line-height:.92;color:var(--or);-webkit-text-stroke:1.5px var(--ink);text-shadow:3px 3px 0 var(--ink);transform:rotate(-4deg);letter-spacing:.02em}
+.turn{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.turn .tok{width:52px;height:52px;font-size:28px}
+.turn .up{font-size:14px;color:var(--mute);line-height:1.2}
+.turn .tname{font-family:Bangers;font-size:clamp(24px,3vw,32px);line-height:1}
+.turn .note{font-size:14px;font-weight:400;max-width:17em;margin:2px 0 0}
+.turn{flex-wrap:nowrap}
+@media(max-width:700px){.turn{flex-wrap:wrap}}
+.toks{display:flex;flex-wrap:wrap;gap:2px}
+.toks .tok{width:clamp(18px,2.8vw,30px);height:clamp(18px,2.8vw,30px);font-size:clamp(11px,1.6vw,17px);border-width:2.5px}
+.tok.now{animation:bob 1s ease-in-out infinite}
+.tok.hop{animation:hop .4s ease-out 1}
+@keyframes bob{50%{transform:translateY(-4px)}}
+@keyframes hop{40%{transform:translateY(-12px) scale(1.15)}}
+.pts{display:flex;gap:12px;flex-wrap:wrap}
+.pt{flex:1 1 230px;display:flex;align-items:center;gap:10px;background:#fff;border:3px solid var(--ink);border-radius:8px;padding:6px 10px;box-shadow:3px 3px 0 var(--ink)}
+.pt.now{background:var(--or2)}
+.pt .tok{width:30px;height:30px;font-size:17px}
+.pt .body{flex:1}
+.pt .nm{font-size:14px;line-height:1.2;margin-bottom:3px}
+.segs{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:2px}
+.segs i{height:10px;border:1.5px solid var(--ink);border-radius:2px;background:#fff}
+.pt .cnt{font-family:Bangers;font-size:20px;white-space:nowrap}
+.rules summary{font-family:Bangers;font-size:22px;cursor:pointer;letter-spacing:.03em}
+.rgrid{margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 22px;font-weight:400;font-size:15px}
+.rgrid b{font-family:Bangers;font-weight:400;font-size:19px;letter-spacing:.03em;display:block}
+.secret{border:3px dashed var(--ink);border-radius:8px;padding:18px;background:repeating-linear-gradient(45deg,#fff 0 10px,#fff1e6 10px 20px);margin-bottom:12px}
+/* reveal / result */
+.center{display:grid;place-items:center}
+.card{width:100%;max-width:640px;text-align:center}
+.word{font-family:Bangers;font-size:clamp(44px,9vw,96px);line-height:1;margin:18px 0 22px;overflow-wrap:anywhere;color:var(--ink)}
+.pow{font-size:clamp(52px,9vw,92px);margin:0 0 6px;color:var(--or);-webkit-text-stroke:2px var(--ink);text-shadow:4px 4px 0 var(--ink);line-height:1}
+.pow.sad{color:#9db7d6}
+.die{width:96px;height:96px;margin:14px auto;border:4px solid var(--ink);border-radius:16px;background:#fff;box-shadow:5px 5px 0 var(--ink);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:10px}
+.die i{width:18px;height:18px;border-radius:50%;background:var(--ink);place-self:center}
+.dieBox{display:flex;flex-direction:column;align-items:center;gap:6px}
+.die.sm{width:78px;height:78px;margin:0;padding:8px;min-height:0;border-radius:14px}
+.die.sm i{width:14px;height:14px}
+.die b{grid-area:1/1/4/4;place-self:center;font-family:Bangers;font-weight:400;font-size:36px}
+.die.ready{background:var(--or2);cursor:pointer;animation:wiggle .9s ease-in-out infinite}
+.die.nope{animation:wiggle .25s ease-in-out 2}
+@keyframes wiggle{25%{transform:rotate(-9deg) scale(1.05)}75%{transform:rotate(9deg) scale(1.05)}}
+.dieBox .cap{font-size:13px;color:var(--mute);line-height:1}
+.roll{font-size:21px;min-height:1.5em}
+/* draw */
+.draw{height:100%;display:flex;flex-direction:column;gap:10px;padding-block:max(10px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-bottom,0px))}
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bar .who{display:flex;align-items:center;gap:8px;font-family:Bangers;font-size:26px;margin-right:auto}
+.peek{min-width:190px}
+.timer{--p:1;width:70px;height:70px;border-radius:50%;border:3px solid var(--ink);background:conic-gradient(var(--or) calc(var(--p)*1turn),#fff 0);display:grid;place-items:center;box-shadow:3px 3px 0 var(--ink)}
+.timer span{width:50px;height:50px;border-radius:50%;background:#fff;border:2px solid var(--ink);display:grid;place-items:center;font-family:Bangers;font-size:28px}
+.timer.low{animation:shake .25s infinite}
+@keyframes shake{25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
+.cw{flex:1;position:relative;border:3px solid var(--ink);border-radius:8px;box-shadow:5px 5px 0 var(--ink);background:#fff;overflow:hidden;min-height:220px}
+.cw canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.regions{position:absolute;inset:0;display:flex;pointer-events:none}
+.reg{flex:1;border-left:3px dashed var(--ink);padding:6px}
+.reg:first-child{border-left:0}
+.reg span{font-family:Bangers;font-size:18px;padding:2px 8px;border:2px solid var(--ink);border-radius:6px}
+.paper{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:var(--or2)}
+.paper .pow{font-size:clamp(44px,8vw,80px)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.sw{width:42px;height:42px;min-height:0;border-radius:50%;padding:0;box-shadow:2px 2px 0 var(--ink)}
+.sw.on,.sz.on,.er.on{outline:4px solid var(--or3);outline-offset:3px}
+.sz{width:48px;padding:0;display:grid;place-items:center}
+.sz i{display:block;border-radius:50%;background:var(--ink)}
+.sep{width:2px;height:36px;background:var(--ink);opacity:.25}
+/* overlay */
+.ov{position:fixed;inset:0;background:rgba(27,27,31,.55);display:grid;place-items:center;padding:16px;z-index:10}
+.ov .panel{max-width:560px;width:100%;text-align:center}
+.choices{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.choices button{display:flex;align-items:center;gap:12px;justify-content:center}
+/* win + gallery */
+.win{position:relative;z-index:6;max-width:900px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center}
+.win .burst{max-width:720px}
+.win .burst h1{font-size:clamp(36px,6.5vw,72px)}
+.notail::after{display:none}
+.conf{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:5}
+.conf i{position:absolute;top:-20px;width:12px;height:18px;border:2px solid var(--ink);animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:22px;margin-top:16px}
+.gal figure{margin:0;padding:10px}
+.gal img{width:100%;border:2px solid var(--ink);border-radius:4px;display:block;background:#fff}
+.gal figcaption{margin-top:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.gal .w{font-family:Bangers;font-size:24px;line-height:1.1}
+.tag{font-size:14px;padding:1px 8px;border:2px solid var(--ink);border-radius:6px;white-space:nowrap;align-self:center}
+.wrap{max-width:1200px;margin:0 auto}
+@media(max-width:860px){.board{grid-template-columns:minmax(0,1fr)}.title{grid-template-columns:minmax(0,1fr)}.bubble::after{display:none}}
+@media(max-width:700px){.setup-grid{grid-template-columns:minmax(0,1fr)}textarea{min-height:200px}.peek{min-width:0}.bar .who{font-size:21px;width:100%}}
+@media(prefers-reduced-motion:reduce){.tok.now,.tok.hop,.timer.low,.die.ready,.conf{animation:none!important;display:none}}
+</style>
+
+<div id="app">
+<section id="s-setup" class="screen" hidden>
+  <div class="setup">
+    <div class="title">
+      <div class="burst"><svg viewBox="0 0 600 300" aria-hidden="true"><polygon class="bp" fill="#ff8a3d" stroke="#1b1b1f" stroke-width="5" stroke-linejoin="round"/></svg><h1>Draw a<br>Blank!</h1></div>
+      <div class="bubble">It's Anubhav's birthday! Let's celebrate with Pictionary themed around the birthday boy! Split into teams, take turns drawing, and shout your guesses. First team to the cake wins.</div>
+    </div>
+    <div class="setup-grid">
+      <div class="panel">
+        <h2>Teams</h2>
+        <div class="seg" id="tcount"></div>
+        <div id="tinputs"></div>
+        <label class="opt"><input type="checkbox" id="paperMode"> Paper mode: draw on real paper, the tablet just runs the timer and board</label>
+        <label class="opt"><input type="checkbox" id="soundOn" checked> Sound effects</label>
+      </div>
+      <div class="panel">
+        <h2>Word pile <span id="wcount" class="hint"></span></h2>
+        <div class="secret" id="wordsHidden"><p style="margin:0">Top secret! The words stay hidden so nobody gets a sneak peek. Words come up at random with no repeats until the pile runs out.</p></div>
+        <div id="wordsBox" hidden>
+          <textarea id="words" spellcheck="false" aria-label="Word list, one per line"></textarea>
+          <p class="hint" style="margin-top:8px">One word or phrase per line. Changes save automatically.</p>
+        </div>
+        <div class="menu"><button class="small" id="toggleWords">Show and edit words</button><button class="small" id="resetWords" hidden>Restore Anubhav's list</button></div>
+      </div>
+    </div>
+    <div class="start-row"><button class="big go" id="startBtn">Let's play!</button><button class="small" id="resumeBtn" hidden>Back to the game</button></div>
+  </div>
+</section>
+
+<section id="s-board" class="screen" hidden>
+  <div class="board">
+    <div class="bhead"><h2>Race to the cake!</h2><div class="menu"><button class="small" id="galBtn">Gallery</button><button class="small" id="setupBtn">Settings</button><button class="small" id="restartBtn">New game</button></div></div>
+    <div class="gb"><div class="grid" id="grid"></div></div>
+    <div class="pts" id="pts"></div>
+    <details class="rules"><summary>How to play</summary><div class="rgrid">
+      <div><b>Your turn</b>Roll the die (1 to 3), move your token, then draw.</div>
+      <div><b>Got it?</b>Stay where you landed and roll again. <b style="margin-top:6px">Missed?</b>Slide back to where you were. Next team's turn.</div>
+      <div><b>All Play</b>A drawer from every team draws the same word at once. If your team shouts it first, you stay. If another team does, you slide back and they play next.</div>
+      <div><b>The cake</b>Land on the cake and guess that word right to win.</div>
+    </div><p class="hint" id="pileInfo" style="margin-top:8px"></p></details>
+  </div>
+</section>
+
+<section id="s-reveal" class="screen center" hidden>
+  <div class="panel card">
+    <h2 id="revWho"></h2>
+    <div id="revHidden"><p>Guessers, look away!</p><button class="big go" id="revBtn">Tap to see the word</button></div>
+    <div id="revShown" hidden><div class="word" id="revWord"></div><button class="big go" id="goBtn">Start 60 seconds</button></div>
+  </div>
+</section>
+
+<section id="s-draw" class="screen draw" hidden>
+  <div class="bar">
+    <div class="who" id="drawWho"></div>
+    <button class="peek small" id="peek">Tap to see word</button>
+    <div class="timer" id="timer"><span id="tnum">60</span></div>
+    <button class="go" id="gotBtn">Got it!</button>
+    <button class="small" id="giveBtn">Give up</button>
+  </div>
+  <div class="cw" id="cw"><canvas id="cv"></canvas><div class="regions" id="regions"></div><div class="paper" id="paper" hidden><div><div class="pow">Draw on paper!</div><p>The clock is running. Drawer: shout "Got it!" and tap the button when they guess.</p></div></div></div>
+  <div class="tools" id="tools"></div>
+</section>
+
+<section id="s-result" class="screen center" hidden><div class="panel card" id="result"></div></section>
+
+<section id="s-win" class="screen" hidden><div class="win" id="win"></div></section>
+
+<section id="s-gallery" class="screen" hidden>
+  <div class="wrap">
+    <div class="bhead"><h2 style="font-size:clamp(30px,4vw,44px)">The Gallery</h2><button class="small" id="galBack">Back</button></div>
+    <div class="gal" id="gal"></div>
+  </div>
+</section>
+</div>
+<div class="ov" id="ov" hidden><div class="panel"><h2 id="ovTitle"></h2><p id="ovText" class="hint"></p><div class="choices" id="ovChoices"></div></div></div>
+<div class="conf" id="conf" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DEFAULT_WORDS=['reading','fantasy','pokemon','loving','unselfish','hilarious','rosogolloh','sexy arms','rock','homey','hdmi cables','Plex','Lily','pop punk','allstirfry','prince of tennis','cherry tomatoes','no sugar streak (questionable)','japan','bruges','bookstore','halal cart','seattle'];
+const PRESETS=[{name:'Team Mewtwo',color:'#a985e0'},{name:'Team Darmanitan',color:'#ef5a3a'},{name:'Team Salamence',color:'#4a8fe0'},{name:'Team Popplio',color:'#ff9cc4'}];
+const TINTS=['#ffe2cc','#fff3c4','#dcecff','#dff3e6','#ffe0ec'];
+const SQUARES=15,LAST=SQUARES-1,ALL=new Set([3,7,11]),ROUND=60;
+const PALETTE=['#1b1b1f','#ff8a3d','#e23b3b','#f5c518','#43b072','#4aa3e0','#8a5cd6','#ff7eb6','#8b5a2b'];
+const SIZES=[4,10,24];
+const CAKE='<svg viewBox="0 0 60 50" aria-hidden="true"><rect x="6" y="42" width="48" height="5" rx="2" fill="#1b1b1f"/><rect x="12" y="22" width="36" height="20" rx="3" fill="#fff" stroke="#1b1b1f" stroke-width="2.5"/><path d="M12 31q6 5 12 0t12 0t12 0" fill="none" stroke="#e8601c" stroke-width="3"/><rect x="28" y="11" width="4" height="11" fill="#4aa3e0" stroke="#1b1b1f" stroke-width="1.5"/><path d="M30 2q4 5 0 8q-4-3 0-8z" fill="#f5c518" stroke="#1b1b1f" stroke-width="1.5"/></svg>';
+
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+let S={screen:'setup',teams:[],cur:0,pile:[],word:'',mode:'normal',gallery:[],paper:false,sound:true,winner:-1,used:0};
+let setupTeams=store.get('drawoff-teams-v2',PRESETS.slice(0,2).map(p=>p.name));
+let teamN=setupTeams.length;
+
+/* ---------- sound ---------- */
+let ac=null;
+function au(){if(!S.sound)return null;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){return null}return ac}
+function tone(f,d,type,v,t0,f2){const a=au();if(!a)return;const t=a.currentTime+(t0||0),o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v||.2,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+.05)}
+const SFX={
+  tick:()=>tone(1300,.06,'square',.07),
+  buzz:()=>{tone(130,.9,'sawtooth',.22);tone(138,.9,'sawtooth',.18)},
+  yay:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.28,'triangle',.25,i*.09)),
+  go:()=>tone(300,.35,'sine',.2,0,950),
+  dice:()=>{for(let i=0;i<9;i++)tone(180+Math.random()*420,.04,'square',.07,i*.07)},
+  boo:()=>tone(420,.7,'triangle',.22,0,140),
+  win:()=>[523,523,523,659,784,659,784,1047].forEach((f,i)=>tone(f,.32,'triangle',.25,i*.14))
+};
+
+/* ---------- helpers ---------- */
+const initial=n=>(n.replace(/^team\s+/i,'').trim()[0]||'?').toUpperCase();
+const tok=(t,cls)=>`<span class="tok ${cls||''}" style="background:${t.color}">${esc(initial(t.name))}</span>`;
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function wordList(){return $('#words').value.split('\n').map(w=>w.trim()).filter(Boolean)}
+function drawWord(){if(!S.pile.length)S.pile=shuffle(store.get('drawoff-words-v2',DEFAULT_WORDS));return S.pile.pop()}
+function burst(sel,n,seed){let s=seed;const r=()=>(s=s*16807%2147483647)/2147483647;const pts=[];for(let i=0;i<n*2;i++){const a=i/(n*2)*Math.PI*2,big=i%2===0;const R=big?.47+r()*.05:.33+r()*.04;pts.push((300+Math.cos(a)*R*600).toFixed(1)+','+(150+Math.sin(a)*R*300).toFixed(1))}document.querySelectorAll(sel).forEach(p=>p.setAttribute('points',pts.join(' ')))}
+
+function show(id){document.querySelectorAll('#app>section').forEach(s=>s.hidden=true);$('#s-'+id).hidden=false;S.screen=id;window.scrollTo(0,0)}
+
+/* ---------- setup ---------- */
+function renderSetup(){
+  $('#tcount').innerHTML='<span>How many?</span>'+[2,3,4].map(n=>`<button class="small ${n===teamN?'on':''}" data-n="${n}">${n} teams</button>`).join('');
+  while(setupTeams.length<4)setupTeams.push(PRESETS[setupTeams.length].name);
+  $('#tinputs').innerHTML=PRESETS.slice(0,teamN).map((p,i)=>`<div class="trow">${tok({name:setupTeams[i],color:p.color})}<input type="text" id="team${i}" value="${esc(setupTeams[i])}" aria-label="Team ${i+1} name"></div>`).join('');
+  $('#paperMode').checked=S.paper;$('#soundOn').checked=S.sound;
+  $('#resumeBtn').hidden=!S.teams.length||S.winner>=0;
+}
+$('#tcount').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;saveTeamNames();teamN=+b.dataset.n;renderSetup()});
+$('#tinputs').addEventListener('input',e=>{const i=+e.target.id.slice(4);setupTeams[i]=e.target.value;e.target.previousElementSibling.textContent=initial(e.target.value||'?')});
+function saveTeamNames(){for(let i=0;i<teamN;i++){const el=$('#team'+i);if(el)setupTeams[i]=el.value.trim()||PRESETS[i].name}store.set('drawoff-teams-v2',setupTeams.slice(0,teamN))}
+function countWords(){const n=wordList().length;$('#wcount').textContent=n+(n===1?' word':' words')}
+$('#words').addEventListener('input',()=>{countWords();store.set('drawoff-words-v2',wordList())});
+$('#resetWords').addEventListener('click',()=>{$('#words').value=DEFAULT_WORDS.join('\n');store.set('drawoff-words-v2',DEFAULT_WORDS);countWords()});
+function showWords(on){$('#wordsBox').hidden=!on;$('#wordsHidden').hidden=on;$('#resetWords').hidden=!on;$('#toggleWords').textContent=on?'Hide words':'Show and edit words'}
+$('#toggleWords').addEventListener('click',()=>showWords($('#wordsBox').hidden));
+$('#paperMode').addEventListener('change',e=>S.paper=e.target.checked);
+$('#soundOn').addEventListener('change',e=>S.sound=e.target.checked);
+$('#startBtn').addEventListener('click',()=>{
+  const w=wordList();if(!w.length){$('#words').focus();return}
+  saveTeamNames();store.set('drawoff-words-v2',w);
+  S.teams=PRESETS.slice(0,teamN).map((p,i)=>({name:setupTeams[i],color:p.color,pos:0}));
+  S.cur=0;S.pile=shuffle(w);S.gallery=[];S.winner=-1;S.used=0;S.phase='roll';S.lastRoll=0;S.prevPos=0;S.msg='';showWords(false);
+  SFX.go();renderBoard();show('board');
+});
+$('#resumeBtn').addEventListener('click',()=>{renderBoard();show('board')});
+
+/* ---------- board ---------- */
+let hopTeam=-1;
+function renderBoard(){
+  let h='';
+  /* U-shaped track: top row left to right, one bend square, bottom row right to left */
+  const cell=i=>i<7?[1,i+1]:i===7?[2,7]:[3,7-(i-8)];
+  for(let i=0;i<SQUARES;i++){
+    const [row,col]=cell(i);
+    const cls=(i===0?'start':i===LAST?'fin':ALL.has(i)?'all':'')+(i===7?' bend':'');
+    const lab=i===0?'Start':i===LAST?'Cake!':ALL.has(i)?'All Play!':'';
+    const arr=i===0?'<span class="arr">&rarr;</span>':'';
+    const toks=S.teams.map((t,ti)=>t.pos===i?tok(t,ti===hopTeam?'hop':ti===S.cur?'now':''):'').join('');
+    h+=`<div class="sq ${cls}" style="grid-row:${row};grid-column:${col};${i===0||i===LAST?'':';--c:'+TINTS[i%TINTS.length]}"><div><div class="n">${i+1}</div>${lab?`<div class="lab">${lab}</div>`:''}</div>${arr}${i===LAST?CAKE:''}<div class="toks">${toks}</div></div>`;
+  }
+  const t=S.teams[S.cur],onAll=ALL.has(t.pos),atEnd=t.pos===LAST;
+  const ph=S.phase==='draw'||S.phase==='moving'?S.phase:'roll';
+  const note=ph==='roll'?(S.msg||'Tap the die to roll!'):ph==='moving'?'Moving...':(S.msg||(atEnd?'On the cake! Get this one right to win.':onAll?'All Play! One drawer from every team.':'Pick a drawer. Everyone else, get ready to shout.'));
+  const die=`<div class="dieBox"><button class="die sm ${ph==='roll'?'ready':''}" id="dieBtn" aria-label="Roll the die">${S.lastRoll?dieHTML(S.lastRoll):'<b>?</b>'}</button><span class="cap">${ph==='roll'?'Tap to roll!':S.lastRoll?'Last roll':'The die'}</span></div>`;
+  h+=`<div class="mid"><div class="logo">Draw a<br>Blank!</div>${die}<div class="turn">${tok(t)}<div><div class="up">${ph==='roll'?'Up next':'Now playing'}</div><div class="tname">${esc(t.name)}</div><p class="note">${note}</p></div>${ph==='draw'?`<button class="big go" id="drawBtn">${onAll?'All Play!':'Draw!'}</button>`:''}</div></div>`;
+  $('#grid').innerHTML=h;hopTeam=-1;
+  $('#pts').innerHTML=S.teams.map((t,ti)=>`<div class="pt ${ti===S.cur?'now':''}">${tok(t)}<div class="body"><div class="nm">${esc(t.name)}</div><div class="segs">${Array.from({length:SQUARES},(_,k)=>`<i style="${k<=t.pos?'background:'+t.color:''}"></i>`).join('')}</div></div><span class="cnt">${t.pos+1}/${SQUARES}</span></div>`).join('');
+  const left=S.pile.length;$('#pileInfo').textContent=left?left+' words left in the pile':'Pile reshuffles on the next turn';
+  $('#drawBtn')?.addEventListener('click',beginTurn);
+  $('#dieBtn').addEventListener('click',rollDie);
+}
+let restartArm=0;
+$('#restartBtn').addEventListener('click',e=>{if(Date.now()-restartArm<3000){S.teams=[];S.winner=-1;renderSetup();show('setup');e.target.textContent='New game';return}restartArm=Date.now();e.target.textContent='Tap again to restart';setTimeout(()=>e.target.textContent='New game',3000)});
+$('#setupBtn').addEventListener('click',()=>{renderSetup();show('setup')});
+let galFrom='board';
+$('#galBtn').addEventListener('click',()=>openGallery('board'));
+
+/* ---------- reveal ---------- */
+function beginTurn(){
+  S.msg='';
+  S.mode=ALL.has(S.teams[S.cur].pos)?'all':'normal';S.word=drawWord();
+  $('#revWho').textContent=S.mode==='all'?'All Play! One drawer from each team, huddle round':S.teams[S.cur].name+': drawer only!';
+  $('#revHidden').hidden=false;$('#revShown').hidden=true;$('#revWord').textContent=S.word;show('reveal');
+}
+$('#revBtn').addEventListener('click',()=>{$('#revHidden').hidden=true;$('#revShown').hidden=false;au()});
+$('#goBtn').addEventListener('click',startDrawing);
+
+/* ---------- drawing ---------- */
+const cv=$('#cv'),ctx=cv.getContext('2d'),cw=$('#cw');
+let strokes=[],active=new Map(),tool={color:PALETTE[0],size:SIZES[1],eraser:false},CW=0,CH=0,dpr=1;
+const nReg=()=>S.mode==='all'?S.teams.length:1;
+function fit(){const r=cw.getBoundingClientRect();if(!r.width)return;dpr=window.devicePixelRatio||1;CW=r.width;CH=r.height;cv.width=Math.round(CW*dpr);cv.height=Math.round(CH*dpr);redraw()}
+const canvasRO=new ResizeObserver(fit);canvasRO.observe(cw);
+function paint(c,W,H,s,n,from){
+  c.save();if(n>1){c.beginPath();c.rect(s.r*W/n,0,W/n,H);c.clip()}
+  c.strokeStyle=c.fillStyle=s.c;c.lineWidth=s.w*W/800;c.lineCap=c.lineJoin='round';
+  const p=s.pts;
+  if(p.length===1){c.beginPath();c.arc(p[0][0]*W,p[0][1]*H,c.lineWidth/2,0,7);c.fill()}
+  else{const st=Math.max(0,from-1);c.beginPath();c.moveTo(p[st][0]*W,p[st][1]*H);for(let i=st+1;i<p.length;i++)c.lineTo(p[i][0]*W,p[i][1]*H);c.stroke()}
+  c.restore();
+}
+function redraw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);ctx.setTransform(dpr,0,0,dpr,0,0);const n=nReg();strokes.forEach(s=>paint(ctx,CW,CH,s,n,0))}
+const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
+cv.addEventListener('pointerdown',e=>{
+  if(S.paper)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  const p=pt(e),n=nReg();
+  const s={c:tool.eraser?'#ffffff':tool.color,w:tool.eraser?tool.size*2.2:tool.size,pts:[p],r:Math.min(n-1,Math.max(0,Math.floor(p[0]*n)))};
+  active.set(e.pointerId,s);strokes.push(s);paint(ctx,CW,CH,s,n,0);
+});
+cv.addEventListener('pointermove',e=>{const s=active.get(e.pointerId);if(!s)return;const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];evs.forEach(ev=>{s.pts.push(pt(ev));paint(ctx,CW,CH,s,nReg(),s.pts.length-1)})});
+['pointerup','pointercancel','pointerleave'].forEach(t=>cv.addEventListener(t,e=>active.delete(e.pointerId)));
+function renderTools(){
+  $('#tools').innerHTML=PALETTE.map(c=>`<button class="sw ${!tool.eraser&&tool.color===c?'on':''}" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('')
+  +'<span class="sep"></span>'+SIZES.map(z=>`<button class="sz ${tool.size===z?'on':''}" data-z="${z}" aria-label="Brush size ${z}"><i style="width:${z+4}px;height:${z+4}px"></i></button>`).join('')
+  +`<span class="sep"></span><button class="small er ${tool.eraser?'on':''}" data-t="eraser">Eraser</button><button class="small" data-t="undo">Undo</button><button class="small" data-t="clear">Clear</button>`;
+}
+$('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.c){tool.color=b.dataset.c;tool.eraser=false}
+  else if(b.dataset.z)tool.size=+b.dataset.z;
+  else if(b.dataset.t==='eraser')tool.eraser=!tool.eraser;
+  else if(b.dataset.t==='undo'){if(!active.size){strokes.pop();redraw()}}
+  else if(b.dataset.t==='clear'){strokes=[];active.clear();redraw()}
+  renderTools();
+});
+function exportImg(){const W=900,H=Math.max(300,Math.round(900*CH/(CW||1)));const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);const n=nReg();strokes.forEach(s=>paint(x,W,H,s,n,0));if(n>1){x.strokeStyle='#1b1b1f';x.lineWidth=3;x.setLineDash([10,8]);for(let i=1;i<n;i++){x.beginPath();x.moveTo(i*W/n,0);x.lineTo(i*W/n,H);x.stroke()}}return c.toDataURL('image/jpeg',.78)}
+
+/* ---------- timer ---------- */
+let timeLeft=ROUND,timerId=0;
+function renderTimer(){$('#tnum').textContent=timeLeft;$('#timer').style.setProperty('--p',timeLeft/ROUND);$('#timer').classList.toggle('low',timeLeft<=10&&timeLeft>0)}
+function runTimer(){clearInterval(timerId);timerId=setInterval(()=>{timeLeft--;renderTimer();if(timeLeft<=10&&timeLeft>0)SFX.tick();if(timeLeft<=0){clearInterval(timerId);SFX.buzz();timeUp()}},1000)}
+function startDrawing(){
+  strokes=[];active.clear();timeLeft=ROUND;
+  const t=S.teams[S.cur];
+  $('#drawWho').innerHTML=S.mode==='all'?'All Play!':tok(t)+esc(t.name)+' drawing';
+  $('#regions').innerHTML=S.mode==='all'?S.teams.map(t=>`<div class="reg"><span style="background:${t.color}">${esc(t.name)}</span></div>`).join(''):'';
+  $('#paper').hidden=!S.paper;$('#tools').hidden=S.paper;
+  peekOff();renderTools();show('draw');fit();renderTimer();SFX.go();runTimer();
+}
+const peek=$('#peek');let peekT=0;
+function peekOff(){clearTimeout(peekT);peek.classList.remove('go');peek.textContent='Tap to see word'}
+peek.addEventListener('click',()=>{if(peek.classList.contains('go'))return peekOff();peek.classList.add('go');peek.textContent=S.word;clearTimeout(peekT);peekT=setTimeout(peekOff,4000)});
+
+/* ---------- overlay ---------- */
+function choose(title,text,opts){
+  $('#ovTitle').textContent=title;$('#ovText').textContent=text;
+  $('#ovChoices').innerHTML=opts.map((o,i)=>`<button class="${o.cls||''}" data-i="${i}">${o.html}</button>`).join('');
+  $('#ovChoices').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#ov').hidden=true;opts[+b.dataset.i].fn()};
+  $('#ov').hidden=false;
+}
+const teamOpts=()=>S.teams.map((t,i)=>({html:tok(t)+esc(t.name),fn:()=>finishRound(i)}));
+$('#gotBtn').addEventListener('click',()=>{
+  if(S.mode==='normal')return finishRound(S.cur);
+  clearInterval(timerId);
+  choose('Who shouted it first?','',[...teamOpts(),{html:'Oops, keep drawing',cls:'small',fn:runTimer}]);
+});
+$('#giveBtn').addEventListener('click',()=>{clearInterval(timerId);choose('Give up on this one?','',[{html:'Yes, skip it',cls:'go',fn:()=>finishRound(-1)},{html:'No, keep drawing',cls:'small',fn:runTimer}])});
+function timeUp(){
+  if(S.mode==='normal')choose("Time's up!",'Did they get it before the buzzer?',[{html:'They got it in time!',cls:'go',fn:()=>finishRound(S.cur)},{html:'Nope, missed it',fn:()=>finishRound(-1)}]);
+  else choose("Time's up!",'Did anyone get it?',[...teamOpts(),{html:'Nobody got it',fn:()=>finishRound(-1)}]);
+}
+
+/* ---------- results ---------- */
+const DOTS={1:[5],2:[1,9],3:[1,5,9]};
+const dieHTML=n=>DOTS[n].map(k=>`<i style="grid-area:${Math.ceil(k/3)}/${(k-1)%3+1}"></i>`).join('');
+function finishRound(idx){
+  clearInterval(timerId);$('#timer').classList.remove('low');
+  S.used++;
+  if(!S.paper&&strokes.length)S.gallery.push({img:exportImg(),word:S.word,team:S.mode==='all'?'All Play':S.teams[S.cur].name,by:idx>=0?S.teams[idx].name:null});
+  const roller=S.teams[S.cur],from=roller.pos,n=S.teams.length;
+  if(idx===S.cur&&roller.pos===LAST){S.winner=idx;return showWin()}
+  let head,body,next;
+  if(idx===S.cur){
+    SFX.yay();head='<h2 class="pow">Got it!</h2>';
+    body=`<p>${esc(roller.name)} guessed <b>${esc(S.word)}</b> and stays on square ${roller.pos+1}.</p>`;
+    next=`${esc(roller.name)} rolls again!`;
+  }else{
+    roller.pos=S.prevPos;hopTeam=S.cur;
+    const back=from!==roller.pos?` slides back from square ${from+1} to square ${roller.pos+1}`:' stays put';
+    if(idx>=0){SFX.yay();S.cur=idx;head=`<h2 class="pow">Stolen!</h2>`;body=`<p><b>${esc(S.teams[idx].name)}</b> shouted it first. The word was</p><div class="word">${esc(S.word)}</div><p>${esc(roller.name)}${back}.</p>`;}
+    else{SFX.boo();S.cur=(S.cur+1)%n;head='<h2 class="pow sad">Missed!</h2>';body=`<p>The word was</p><div class="word">${esc(S.word)}</div><p>${esc(roller.name)}${back}.</p>`;}
+    next=`Next up: ${esc(S.teams[S.cur].name)}`;
+  }
+  S.phase='roll';S.msg='';
+  $('#result').innerHTML=`${head}${body}<p><b>${next}</b></p><button class="big go" id="resBtn">Back to the board</button>`;
+  show('result');$('#resBtn').onclick=()=>{renderBoard();show('board')};
+}
+let rolling=false;
+function rollDie(){
+  if(S.phase==='draw'&&!rolling){const d=$('#dieBtn');d.classList.remove('nope');void d.offsetWidth;d.classList.add('nope');tone(220,.15,'square',.1);$('.note').textContent='Already rolled! Tap Draw! to start drawing.';return}
+  if(S.phase==='moving'||rolling)return;rolling=true;
+  const t=S.teams[S.cur],roll=1+Math.floor(Math.random()*3);let k=0;
+  const btn=$('#dieBtn');btn.classList.remove('ready');SFX.dice();
+  const spin=setInterval(()=>{btn.innerHTML=dieHTML(1+Math.floor(Math.random()*3));if(++k<10)return;clearInterval(spin);
+    S.lastRoll=roll;S.phase='moving';S.prevPos=t.pos;const target=Math.min(LAST,t.pos+roll);
+    const step=()=>{
+      if(t.pos<target){t.pos++;hopTeam=S.cur;tone(480+t.pos*45,.12,'triangle',.18);renderBoard();setTimeout(step,450);return}
+      rolling=false;S.phase='draw';
+      S.msg=`Rolled ${roll}! `+(t.pos===LAST?'On the cake! Guess this one right to win.':ALL.has(t.pos)?'Landed on All Play! One drawer from every team.':'Pick a drawer and get ready to shout.');
+      renderBoard();
+    };
+    renderBoard();setTimeout(step,350);
+  },80);
+}
+function showWin(){
+  const t=S.teams[S.winner];SFX.win();
+  $('#win').innerHTML=`<div class="burst"><svg viewBox="0 0 600 300" aria-hidden="true"><polygon class="bp2" fill="${t.color}" stroke="#1b1b1f" stroke-width="5" stroke-linejoin="round"/></svg><h1>${esc(t.name)}<br>wins!</h1></div><div class="bubble notail" style="max-width:600px">Happy birthday Anubhav we love you so much! Cake for everyone, glory for ${esc(t.name)}.</div><p>Last word: <b>${esc(S.word)}</b> · ${S.used} rounds played</p><div class="start-row"><button class="big go" id="wGal">See the gallery</button><button class="small" id="wAgain">Play again</button></div>`;
+  burst('.bp2',14,99);show('win');confetti(true);
+  $('#wGal').onclick=()=>openGallery('win');
+  $('#wAgain').onclick=()=>{confetti(false);S.teams=[];S.winner=-1;renderSetup();show('setup')};
+}
+function confetti(on){const c=$('#conf');c.hidden=!on;if(!on){c.innerHTML='';return}const cols=['#ff8a3d','#f5c518','#4aa3e0','#43b072','#ff7eb6','#fff'];c.innerHTML=Array.from({length:70},(_,i)=>`<i style="left:${Math.random()*100}%;background:${cols[i%cols.length]};animation-duration:${2.5+Math.random()*3}s;animation-delay:${-Math.random()*5}s;border-radius:${i%3?2:9}px"></i>`).join('')}
+function openGallery(from){
+  galFrom=from;confetti(false);
+  $('#gal').innerHTML=S.gallery.length?S.gallery.map(g=>`<figure class="panel"><img src="${g.img}" alt="Drawing of ${esc(g.word)}"><figcaption><span class="w">${esc(g.word)}</span><span class="tag" style="background:${g.by?'#ffe2cc':'#eef2f7'}">${g.by?'Guessed by '+esc(g.by):'Missed'}</span></figcaption><div class="hint">${esc(g.team)}</div></figure>`).join(''):'<div class="panel"><h2>No drawings yet</h2><p class="hint">Drawings made on the tablet show up here after each round. Rounds in paper mode are not saved.</p></div>';
+  show('gallery');
+}
+$('#galBack').addEventListener('click',()=>{if(galFrom==='win'){show('win');confetti(true)}else{renderBoard();show('board')}});
+
+/* ---------- boot ---------- */
+burst('.bp',14,7);
+$('#words').value=store.get('drawoff-words-v2',DEFAULT_WORDS).join('\n');countWords();
+window.claude?.hot?.snapshot?.(()=>({...S,screen:['draw','reveal','result','gallery'].includes(S.screen)?(S.winner>=0?'win':'board'):S.screen}));
+function start(d){
+  if(d&&d.teams&&d.teams.length){Object.assign(S,d);if(S.screen==='win'&&S.winner>=0)return showWin();if(S.screen==='board'){if(S.phase==='moving')S.phase='draw';renderBoard();return show('board')}}
+  renderSetup();show('setup');
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</html>
